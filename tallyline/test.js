@@ -1,0 +1,12 @@
+const B=require('./engine.js'),assert=require('assert');
+const db=B.fresh({vat:true});db.contacts.push({id:'c',name:'Acme'});
+db.docs.push({kind:'invoice',no:'INV-1',contactId:'c',date:'2026-01-10',due:'2026-01-20',status:'posted',lines:[{desc:'x',qty:2,price:50000,rate:15,account:'4000'}],payments:[{date:'2026-02-01',amount:40000,account:'1000'}]});
+db.docs.push({kind:'bill',no:'B1',contactId:'c',date:'2026-01-11',due:'2026-02-11',status:'posted',lines:[{desc:'r',qty:1,price:20000,rate:15,account:'6000'}],payments:[{date:'2026-01-30',amount:23000,account:'1000'}]});
+db.docs.push({kind:'invoice',no:'D',contactId:'c',date:'2026-01-10',due:'2026-01-20',status:'draft',lines:[{desc:'x',qty:1,price:9,rate:0,account:'4000'}],payments:[]});
+db.tx.push({type:'out',date:'2026-02-02',desc:'fuel',amount:11500,account:'1000',cat:'6050',rate:15},{type:'transfer',date:'2026-02-03',desc:'t',amount:5000,account:'1000',cat:'1020'});
+const L=B.ledger(db);assert.strictEqual(L.reduce((s,e)=>s+e.debit-e.credit,0),0);
+const p=B.profitAndLoss(db,'','',L);assert.strictEqual(p.totalIncome,100000);assert.strictEqual(p.totalExpense,30000);
+const s=B.balanceSheet(db,'',L);assert.strictEqual(s.totalAssets,s.totalLiabilities+s.totalEquity);
+const b=B.balances(db,'','',L);assert.strictEqual(b['1100'],75000);assert.strictEqual(b['1000'],40000-23000-11500-5000);assert.strictEqual(b['2100'],-15000);assert.strictEqual(b['1200'],4500);
+assert.deepStrictEqual(B.aged(db,'invoice','2026-03-01').c,[0,0,75000,0,0]);
+console.log('engine ok');

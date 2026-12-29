@@ -52,9 +52,19 @@
   }
   const csv = rows => rows.map(r => r.map(v => { let s = String(v ?? ''); if (/^[=+@\t\r]|^-(?!\d)/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
 
+  const LOGO = document.getElementById('logo').innerHTML;
+
+  /* The website hero shows the real dashboard, drawn from sample records that are never saved. */
+  function preview() {
+    const mine = db; sample();
+    const nav = ['Overview', 'Invoices', 'Bills', 'Banking', 'Contacts', 'Budgets', 'Accounts', 'Reports'];
+    document.getElementById('preview').innerHTML = `<aside>${nav.map((n, i) => `<span class="${i ? '' : 'on'}">${n}</span>`).join('')}</aside><div class="view">${views.dashboard()}</div>`;
+    db = mine;
+  }
+
   /* ---------- setup & sample data ---------- */
   function setupScreen() {
-    root.innerHTML = `<div class="setup"><a class="wordmark" href="#home">TL<span>.</span></a><p class="eyebrow">SET UP YOUR BOOKS</p><h2>Two minutes,<br><em>then you're in.</em></h2>
+    root.innerHTML = `<div class="setup">${LOGO}<p class="eyebrow">SET UP YOUR BOOKS</p><h2>Two minutes,<br><em>then you're in.</em></h2>
     <form id="setup" class="fields">${field('Name of business or household', 'name', '', 'text', 'required maxlength="60"')}
     ${select('Books for', 'mode', '<option value="business">A business</option><option value="personal">Personal finances</option>')}
     ${select('Currency', 'currency', ['ZAR', 'USD', 'EUR', 'GBP', 'NAD', 'BWP', 'INR', 'AUD'].map(c => `<option>${c}</option>`).join(''))}
@@ -84,7 +94,7 @@
       db.tx.push({ id: uid(), type: 'out', date: ago(m * 30 + 3), desc: 'Software subscriptions', amount: 189900, account: '1000', cat: '6030', rate: 15 });
       db.tx.push({ id: uid(), type: 'out', date: ago(m * 30 + 6), desc: 'Fuel', amount: 140000 + m * 9000, account: '1000', cat: '6050', rate: 0 });
     }
-    db.budgets = { 6030: 250000, 6050: 150000, 6000: 1000000 }; db.seq = 12; save();
+    db.budgets = { 6030: 250000, 6050: 150000, 6000: 1000000 }; db.seq = 12;
   }
 
   /* ---------- screens ---------- */
@@ -278,7 +288,7 @@
   const confirmBox = (msg, ok, label) => modal('Are you sure?', `<p>${msg}</p>`, () => { ok(); }, label);
   const find = (list, id) => list.find(x => x.id === id);
   const actions = {
-    sample: () => { sample(); render(); },
+    sample: () => { sample(); save(); render(); },
     'new-invoice': () => docForm('invoice'), 'new-bill': () => docForm('bill'),
     'view-doc': id => viewDoc(find(db.docs, id)),
     'edit-doc': id => { close(); const d = find(db.docs, id); docForm(d.kind, d); },
@@ -329,7 +339,7 @@
     const next = hash.slice(4) || 'dashboard', v = views[next] ? next : 'dashboard';
     if (v !== current) search = '';
     current = v;
-    root.innerHTML = `<aside><a class="wordmark" href="#home">TL<span>.</span></a><nav>${NAV.map(([k, l]) => `<a href="#app-${k}" class="${k === v ? 'on' : ''}">${l}</a>`).join('')}</nav><small>${esc(db.settings.name)}${db.settings.sample ? ' · SAMPLE DATA' : ''}<br>${saveOk ? 'Saved in this browser' : 'NOT SAVING — export a backup'}</small></aside><div class="view">${views[v]()}</div>`;
+    root.innerHTML = `<aside>${LOGO}<nav>${NAV.map(([k, l]) => `<a href="#app-${k}" class="${k === v ? 'on' : ''}">${l}</a>`).join('')}</nav><small>${esc(db.settings.name)}${db.settings.sample ? ' · SAMPLE DATA' : ''}<br>${saveOk ? 'Saved in this browser' : 'NOT SAVING — export a backup'}</small></aside><div class="view">${views[v]()}</div>`;
     const s = $('#search'); if (s) s.oninput = () => { search = s.value.toLowerCase(); render(); const n = $('#search'); n.focus(); n.value = s.value; };
     for (const k of ['from', 'to']) { const el = $('#' + k); if (el) el.onchange = () => { range[k] = el.value || range[k]; render(); }; }
     const set = $('#settings'); if (set) set.onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(set)); Object.assign(db.settings, f, { name: f.name.trim() || db.settings.name, vat: !!f.vat, rate: Number(f.rate) || 0 }); save(); render(); toast('Settings saved'); };
@@ -338,5 +348,6 @@
 
   document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) actions[b.dataset.act](b.dataset.id); });
   window.addEventListener('hashchange', () => { document.getElementById('dialog').close(); render(); const h = location.hash.slice(1); if (h.startsWith('app') || h === 'home' || !h) window.scrollTo(0, 0); });
+  preview();
   render();
 })();
